@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Agent — Owner Dashboard</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#17202a}
+  header{background:#0f766e;color:#fff;padding:18px 22px}
+  main{max-width:980px;margin:0 auto;padding:18px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .num{font-size:28px;font-weight:700}.label{color:#5b6b7a;font-size:13px}
+  section{background:#fff;border-radius:14px;padding:16px;margin-top:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e6eaee;text-align:left}
+  #chat{display:flex;flex-direction:column;gap:8px;min-height:140px}
+  .msg{max-width:82%;padding:8px 11px;border-radius:14px;white-space:pre-line}
+  .bot{align-self:flex-start;background:#eef4f3}.me{align-self:flex-end;background:#0f766e;color:#fff}
+  .row{display:flex;gap:8px;margin-top:10px}input{flex:1;padding:10px;border:1px solid #ccd6dd;border-radius:10px}
+  button{background:#0f766e;color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}
+  .small{color:#5b6b7a;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1 style="margin:0;font-size:22px">Clinic Agent</h1><div id="clinicName">Owner dashboard</div></header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="num" id="mConversations">0</div><div class="label">Conversations handled</div></div>
+    <div class="card"><div class="num" id="mBookings">0</div><div class="label">Bookings</div></div>
+    <div class="card"><div class="num" id="mEnquiries">0</div><div class="label">Enquiries to follow up</div></div>
+    <div class="card"><div class="num" id="mHandoffs">0</div><div class="label">Needs staff</div></div>
+    <div class="card"><div class="num" id="mSaved">0 min</div><div class="label">Estimated staff time saved</div></div>
+  </div>
+  <p class="small" id="method"></p>
+
+  <section>
+    <h2>Try the patient chat</h2>
+    <div id="chat"></div>
+    <div class="row"><input id="text" placeholder="Try: How much is cleaning? Any slot tomorrow?"><button id="send">Send</button></div>
+  </section>
+
+  <section>
+    <h2>CRM pipeline</h2>
+    <table><thead><tr><th>Patient</th><th>Treatment</th><th>Slot</th><th>Source</th><th>Stage</th></tr></thead><tbody id="crm"></tbody></table>
+    <p class="small" id="crmEmpty">No leads yet. Send a chat message above to see a lead appear.</p>
+  </section>
+
+  <section>
+    <h2>Clinic settings</h2>
+    <p class="small" id="settings"></p>
+  </section>
+</main>
+<script>
+const sessionId = 'dashboard-' + Math.random().toString(36).slice(2);
+async function refresh(){
+  const d = await (await fetch('/api/dashboard')).json();
+  document.getElementById('clinicName').textContent = d.clinic.name + ' · ' + d.clinic.area;
+  mConversations.textContent = d.metrics.conversationsHandled;
+  mBookings.textContent = d.metrics.bookings;
+  mEnquiries.textContent = d.metrics.enquiries;
+  mHandoffs.textContent = d.metrics.handoffs;
+  mSaved.textContent = d.metrics.estimatedMinutesSaved + ' min';
+  method.textContent = 'Time saved estimate: ' + d.metrics.timeSavedMethod;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  crm.innerHTML = d.crm.map(r=>`<tr><td>${esc(r.patient)}</td><td>${esc(r.treatment)}</td><td>${esc(r.slot||'-')}</td><td>${esc(r.source)}</td><td>${esc(r.stage)}</td></tr>`).join('');
+  crmEmpty.style.display = d.crm.length ? 'none' : 'block';
+  settings.textContent = d.clinic.hoursLabel + ' · Slots: ' + d.clinic.slots.join(', ') + ' · ' +
+    d.clinic.services.map(s=>s.name+' '+s.priceLabel).join(' · ');
+}
+function addMsg(text, cls){
+  const div=document.createElement('div'); div.className='msg '+cls; div.textContent=text;
+  chat.appendChild(div);
+}
+async function send(){
+  const value = text.value.trim(); if(!value) return;
+  addMsg(value,'me'); text.value='';
+  const r = await (await fetch('/demo/message',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({sessionId,text:value})})).json();
+  addMsg(r.reply,'bot'); refresh();
+}
+document.getElementById('send').onclick = send;
+document.getElementById('text').addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
+addMsg('Hi, thanks for messaging the clinic. I can help with prices, timings and booking a slot.','bot');
+refresh();
+</script>
+</body>
+</html>

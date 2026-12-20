@@ -1,0 +1,14 @@
+{
+  "description": "WhatsApp agent for dental clinics: instant replies, booking, reminders, follow-up, review requests, staff handoff.",
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "clinic-agent",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test test/agent.test.ts test/platform.test.ts"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
