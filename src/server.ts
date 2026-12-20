@@ -24,8 +24,50 @@ jobs.jobs = loaded.jobs;
 const port = Number(process.env.PORT || 3000);
 const here = dirname(fileURLToPath(import.meta.url));
 
+function stateSnapshot() {
+  return { clinic, leads: store.leads, bookings: store.bookings, conversationsHandled, jobs: jobs.jobs };
+}
+
 function persist(): void {
-  persistence.save({ clinic, leads: store.leads, bookings: store.bookings, conversationsHandled, jobs: jobs.jobs });
+  const snapshot = stateSnapshot();
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    // Serverless (Vercel): filesystem is ephemeral, so state lives in Redis.
+    void fetch(process.env.UPSTASH_REDIS_REST_URL, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(["SET", "clinic-agent:state", JSON.stringify(snapshot)]),
+    }).catch(() => undefined);
+    return;
+  }
+  persistence.save(snapshot);
+}
+
+let remoteLoaded = false;
+async function ensureRemoteStateLoaded(): Promise<void> {
+  if (remoteLoaded) return;
+  remoteLoaded = true;
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return;
+  try {
+    const res = await fetch(`${url}/get/clinic-agent:state`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const data = (await res.json()) as { result?: string | null };
+    if (data.result) {
+      const parsed = JSON.parse(data.result);
+      clinic = parsed.clinic ?? clinic;
+      store.leads = parsed.leads ?? [];
+      store.bookings = parsed.bookings ?? [];
+      conversationsHandled = parsed.conversationsHandled ?? 0;
+      jobs.jobs = parsed.jobs ?? [];
+    }
+  } catch {
+    // Start from local/demo state if Redis is unreachable.
+  }
 }
 
 function sendJson(res: import("node:http").ServerResponse, status: number, body: unknown): void {
@@ -67,7 +109,11 @@ function processPatientMessage(sessionId: string, text: string) {
   return result;
 }
 
-const server = createServer(async (req, res) => {
+export default async function handler(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
+  await ensureRemoteStateLoaded();
   const url = new URL(req.url || "/", "http://localhost");
 
   if (req.method === "GET" && url.pathname === "/health") {
@@ -213,10 +259,24 @@ const server = createServer(async (req, res) => {
     return;
   }
 
-  sendJson(res, 404, { error: "Not found. Try GET /dashboard, /onboard, /health or POST /demo/message." });
-});
+  if (req.method === "GET" && url.pathname === "/api/cron/run-due") {
+    // Vercel Cron sends Authorization: Bearer $CRON_SECRET when configured.
+    if (process.env.CRON_SECRET && req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
+      sendJson(res, 401, { error: "Invalid cron secret" });
+      return;
+    }
+    const sent = jobs.runDue(clinic.name, clinic.googleReviewUrl);
+    persist();
+    sendJson(res, 200, { ok: true, due: sent.length });
+    return;
+  }
 
-server.listen(port, () => {
-  console.log(`clinic-agent listening on http://localhost:${port} (dashboard /dashboard, onboarding /onboard)`);
-  if (!authEnabled()) console.log("WARNING: demo mode, OWNER_PASSWORD not set, dashboard APIs are open.");
-});
+  sendJson(res, 404, { error: "Not found. Try GET /dashboard, /onboard, /health or POST /demo/message." });
+}
+
+if (process.env.VERCEL !== "1") {
+  createServer(handler).listen(port, () => {
+    console.log(`clinic-agent listening on http://localhost:${port} (dashboard /dashboard, onboarding /onboard)`);
+    if (!authEnabled()) console.log("WARNING: demo mode, OWNER_PASSWORD not set, dashboard APIs are open.");
+  });
+}
