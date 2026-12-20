@@ -14,10 +14,16 @@ Target: ₹50,000/month = 10 clinics at ₹4,999/month (pilot: ₹9,999 setup + 
   method shown), CRM pipeline rows.
 - Owner dashboard page at `/dashboard` with patient chat demo, metric cards,
   CRM table and clinic settings; APIs at `/api/dashboard` and `/api/clinic/config`.
-- Demo HTTP server with a fictional clinic (SmileCare Dental, Anna Nagar, Chennai).
-  No WhatsApp, LLM or payment integration connected yet; no real patient data.
-- 9 tests passing: price, booking, double-booking, urgency, FAQ, fallback,
-  follow-up, metrics/CRM, config editing and validation.
+- Persistence (leads, bookings, config, jobs survive restart), owner login
+  protecting dashboard APIs, WhatsApp Cloud API webhook (verification,
+  signature check, inbound parsing, outbound send), LLM intent layer with
+  keyword fallback, reminder/follow-up/review job scheduler, onboarding page
+  at `/onboard`, CRM stage updates and CSV export, Docker + CI.
+- Fictional demo clinic (SmileCare Dental, Anna Nagar, Chennai). WhatsApp and
+  LLM activate when credentials are set in `.env` (see `.env.example`);
+  no payment integration; no real patient data.
+- 14 tests passing, plus live smoke tests: auth, booking, webhook, CSV,
+  restart persistence.
 
 ## Run
 ```sh
@@ -43,8 +49,8 @@ MVP first, not all features at once; no payment integration for now.
 See `docs/mvp-scope.md`.
 
 ## Next
-1. PostgreSQL schema (multi-tenant) + clinic onboarding config.
-2. WhatsApp Business Platform via a BSP, clinic's own number, template approval.
-3. LLM intent layer with Tamil-English / Hindi-English test phrases.
-4. Owner dashboard, scheduler jobs, monthly results report.
-5. Demo video, Chennai clinic list, outreach only with Akash's approval.
+1. Connect one test WhatsApp number (Tech Provider vs BSP decision) and set
+   credentials in `.env`; template approval for reminders/reviews.
+2. Deploy (Docker) behind a domain with HTTPS; set OWNER_PASSWORD.
+3. PostgreSQL wiring when clinic count grows (schema in `db/schema.sql`).
+4. Demo video, Chennai clinic list, outreach only with Akash's approval.

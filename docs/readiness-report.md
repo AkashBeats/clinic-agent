@@ -31,8 +31,8 @@
 4. **LLM layer:** deterministic keywords only; Tamil-English/Hindi-English phrasing
    needs the LLM intent layer with the same safety rules.
 5. **Deployment:** no server, domain, HTTPS, backups or monitoring yet.
-6. **Ownership:** code is in a local Git repo, not yet committed/pushed to a
-   private GitHub repo under Akash's account.
+6. **Ownership:** done 20 Dec 2026 — pushed to Akash's private repo
+   https://github.com/AkashBeats/clinic-agent (commit d56ddb4).
 7. **Jobs:** reminders/follow-ups are actions, not yet a running scheduler.
 
 ## How we stay sure as we build

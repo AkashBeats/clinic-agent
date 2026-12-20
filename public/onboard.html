@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Agent — Set up your clinic</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#17202a}
+  main{max-width:640px;margin:0 auto;padding:22px}
+  section{background:#fff;border-radius:14px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  label{display:block;margin:14px 0 4px;font-weight:600;font-size:14px}
+  input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd6dd;border-radius:10px}
+  button{background:#0f766e;color:#fff;border:0;border-radius:10px;padding:12px 18px;margin-top:18px;cursor:pointer;font-size:15px}
+  .small{color:#5b6b7a;font-size:13px} #result{margin-top:14px;white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+  <h1>Set up your clinic</h1>
+  <p class="small">Five minutes. Your agent answers only from what you enter here — prices and slots are never invented.</p>
+  <section>
+    <label>Clinic name</label><input id="name" placeholder="SmileCare Dental">
+    <label>Area / city</label><input id="area" placeholder="Anna Nagar, Chennai">
+    <label>Address</label><input id="address" placeholder="Full address patients should see">
+    <label>Opening hours</label><input id="hoursLabel" placeholder="Mon–Sat, 10 am–8 pm">
+    <label>Appointment slots (comma separated)</label><input id="slots" placeholder="10:30 am, 12:00 pm, 4:00 pm, 5:30 pm, 7:00 pm">
+    <label>Cleaning price</label><input id="cleaning" placeholder="₹1,499">
+    <label>Consultation price</label><input id="consultation" placeholder="₹500 (adjusted against treatment)">
+    <label>Root canal price</label><input id="rootCanal" placeholder="from ₹6,500">
+    <label>Google review link</label><input id="googleReviewUrl" placeholder="https://g.page/r/...">
+    <button id="save">Save and activate</button>
+    <div id="result"></div>
+  </section>
+</main>
+<script>
+document.getElementById('save').onclick = async () => {
+  const val = id => document.getElementById(id).value.trim();
+  const body = {};
+  for (const id of ['name','area','address','hoursLabel','googleReviewUrl']) if (val(id)) body[id] = val(id);
+  if (val('slots')) body.slots = val('slots').split(',').map(s => s.trim()).filter(Boolean);
+  const prices = {};
+  if (val('cleaning')) prices['Cleaning'] = val('cleaning');
+  if (val('consultation')) prices['Consultation'] = val('consultation');
+  if (val('rootCanal')) prices['Root canal'] = val('rootCanal');
+  if (Object.keys(prices).length) body.servicePrices = prices;
+  const res = await fetch('/api/clinic/config', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)});
+  const data = await res.json();
+  document.getElementById('result').textContent = res.ok
+    ? 'Saved. ' + data.clinic.name + ' is live with slots: ' + data.clinic.slots.join(', ') + '\nOpen the dashboard to try the patient chat.'
+    : 'Could not save: ' + (data.error || res.status);
+};
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
   "private": true,
   "scripts": {
     "start": "node src/server.ts",
-    "test": "node --test test/agent.test.ts test/platform.test.ts"
+    "test": "node --test test/agent.test.ts test/platform.test.ts test/production.test.ts"
   },
   "type": "module",
   "version": "0.1.0"
